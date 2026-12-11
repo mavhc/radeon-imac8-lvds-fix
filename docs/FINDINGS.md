@@ -56,10 +56,10 @@ Only two registers actually matter:
 
 | Register | Clean boot | After resume | Meaning |
 | --- | --- | --- | --- |
-| `0x7b00` | `0x00000011` | `0x00000000` | `R500_LVTMA_CLOCK_ENABLE` |
+| `0x7b00` | `0x00000011` | `0x00000000` | LVTMA clocking companion (called `R500_LVTMA_CLOCK_ENABLE` in `r500_reg.h`; R600's named clock-enable register is `0x7b04`) |
 | `0x7b08` | `0x00003e3e` | `0x00001e1e` | `R600_LVTMA_TRANSMITTER_ENABLE` |
 
-The names come from `drivers/gpu/drm/radeon/r500_reg.h`. `0x7b08 = 0x3e3e`
+The lane bit names come from `drivers/gpu/drm/radeon/r500_reg.h`. `0x7b08 = 0x3e3e`
 has bits 1–5 and 9–13 set; `0x1e1e` has bits 1–4 and 9–12 set. Those bits are
 `LNKC0EN` (bit 1) and `LNKD00EN`–`LNKD03EN` (bits 2–5), repeated for the second
 link at bits 9–13. In other words the driver resets the transmitter from

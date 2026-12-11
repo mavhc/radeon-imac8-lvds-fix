@@ -44,7 +44,9 @@ After a real suspend-to-RAM (S3) cycle and wake:
   directly to `/dev/fb0`, so it is downstream of the framebuffer/compositor.
 
 A normal GNOME idle blank (DPMS off/on) followed by a key-press wake does
-**not** cause it. Only S3 does.
+**not** cause it. Only S3 does. Once the bad resume has happened, a VT switch
+or a full modeset does not clear it; only direct register writes do. The
+corruption is not accompanied by any radeon error in dmesg.
 
 ## Reproduction
 
@@ -71,7 +73,7 @@ Register access was done with a small debugfs module mapping BAR 2 (the
 
 | Register | Clean boot | After S3 resume | Meaning |
 | --- | --- | --- | --- |
-| `0x7b00` | `0x00000011` | `0x00000000` | `R500_LVTMA_CLOCK_ENABLE` |
+| `0x7b00` | `0x00000011` | `0x00000000` | LVTMA clocking companion (R500's `LVTMA_CLOCK_ENABLE`; R600's named clock-enable register is `0x7b04`) |
 | `0x7b08` | `0x00003e3e` | `0x00001e1e` | `R600_LVTMA_TRANSMITTER_ENABLE` |
 
 The rest of the display block is identical between the clean and corrupted
