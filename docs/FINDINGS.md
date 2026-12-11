@@ -56,14 +56,17 @@ Only two registers actually matter:
 
 | Register | Clean boot | After resume | Meaning |
 | --- | --- | --- | --- |
-| `0x7b00` | `0x00000011` | `0x00000000` | LVDS clock/control |
-| `0x7b08` | `0x00003e3e` | `0x00001e1e` | transmitter/lane enable |
+| `0x7b00` | `0x00000011` | `0x00000000` | `R500_LVTMA_CLOCK_ENABLE` |
+| `0x7b08` | `0x00003e3e` | `0x00001e1e` | `R600_LVTMA_TRANSMITTER_ENABLE` |
 
-`0x7b08 = 0x3e3e` has bits 1–5 and 9–13 set; `0x1e1e` has bits 1–4 and 9–12
-set. In other words the driver resets the transmitter from **4 data lanes per
-link (24-bit RGB)** to **3 data lanes per link (18-bit RGB)** after resume.
-The panel is wired for 4 lanes, so one lane's data is missing and the image is
-full of dither noise.
+The names come from `drivers/gpu/drm/radeon/r500_reg.h`. `0x7b08 = 0x3e3e`
+has bits 1–5 and 9–13 set; `0x1e1e` has bits 1–4 and 9–12 set. Those bits are
+`LNKC0EN` (bit 1) and `LNKD00EN`–`LNKD03EN` (bits 2–5), repeated for the second
+link at bits 9–13. In other words the driver resets the transmitter from
+**4 data lanes per link (24-bit RGB)** to **3 data lanes per link (18-bit
+RGB)** after resume: `LNKD03EN` (bit 5) and its link-1 counterpart (bit 13)
+are cleared. The panel is wired for 4 lanes, so one lane's data is missing and
+the image is full of dither noise.
 
 Three CRTC registers (`0x6080`, `0x6110`, `0x6880`) also differed between the
 snapshots, but they track the current scanout/gamma state. They were not
@@ -134,6 +137,43 @@ the LVDS transmitter for 4 lanes on this panel (matching the cold-boot
 configuration), instead of the 3-lane 18-bit setting. A DMI/panel quirk in the
 AtomBIOS encoder path would avoid a polling module entirely. This repository
 is a stopgap that can be verified and deployed without rebuilding the kernel.
+
+## Related reports
+
+No exact report for this machine/state was found (searched the drm/amd
+GitLab tracker, kernel Bugzilla, Ubuntu Launchpad, GitHub and the Mesa
+tracker for `iMac8,1`, `M201EW02`, `94c8` and the register values). The
+closest reports are:
+
+| Report | Relevance |
+| --- | --- |
+| [drm/amd#5719](https://gitlab.freedesktop.org/drm/amd/-/issues/5719) | iMac11,2 (RV730) panel stays dark after S3 because MMIO `0x7b0c` (panel power sequencer) is never re-enabled. Same class of bug — iMac `radeon` resume leaves a display register in the wrong state. Closed by Alex Deucher; used a userspace mmap workaround. |
+| [drm/amd#2679](https://gitlab.freedesktop.org/drm/amd/-/issues/2679) | iMac10,1 black screen after resume; open. The 2017 amd-gfx thread referenced by #5719. |
+| [drm/amd#580](https://gitlab.freedesktop.org/drm/amd/-/issues/580) | iMac 21.5" late 2009 (RV730) scrambled graphics; old Bugzilla #88799. Close visual symptom, different trigger. |
+| [drm/amd#5375](https://gitlab.freedesktop.org/drm/amd/-/issues/5375) | iMac11,1 (RV770) internal panel black in single-display mode; open. iMac `radeon` internal-panel configuration issue. |
+| [drm/amd#4728](https://gitlab.freedesktop.org/drm/amd/-/issues/4728) | RV620 LVDS panel corruption on newer kernels due to wrong LVDS configuration; open. Same RV6xx family and wrong-lane/timing class, but not resume-triggered. |
+| [mesa#8008](https://gitlab.freedesktop.org/mesa/mesa/-/issues/8008) | The only `iMac8,1` + RV610 (`1002:94c8`) report found: heavy disturbed output after a Mesa change, closed the same day. Same panel/GPU, unrelated trigger. |
+| [drm/amd#3679](https://gitlab.freedesktop.org/drm/amd/-/issues/3679), [#4252](https://gitlab.freedesktop.org/drm/amd/-/issues/4252) | Analogous post-resume noise/pattern corruption on `amdgpu` hardware. |
+| [drm/amd#138](https://gitlab.freedesktop.org/drm/amd/-/issues/138) | Old RV515 report of a shimmering, badly-dithered image; close symptom description. |
+
+A new drm/amd issue referencing #5719 and #4728 would be the right place for
+this machine, since none of the existing reports cover the iMac8,1/RV610
+4-lane-to-3-lane resume regression.
+
+## A userspace alternative
+
+`/dev/mem` is blocked, but the PCI resource file is mmap-able as root:
+
+```sh
+ls -l /sys/bus/pci/devices/0000:01:00.0/resource2   # 64 KiB MMIO window
+```
+
+Reading `0x7b00`/`0x7b08` from that mapping works (tested). This is the same
+approach used in #5719, and it would avoid a tainted kernel and DKMS rebuilds.
+A userspace version would need a small polling daemon (not just a one-shot
+sleep hook) because the driver re-programs the registers on the first
+unblank. The kernel module in this repository remains the tested
+implementation.
 
 ## Reproduction recipe
 

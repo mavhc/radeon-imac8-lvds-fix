@@ -5,12 +5,14 @@
  * After S3 resume and on some display re-inits, the radeon driver programs
  * the LVTMA block for 3 data lanes per link (18-bit RGB):
  *
- *   0x7b00 (LVTMA clock/control)          -> 0x00000000  (good: 0x00000011)
- *   0x7b08 (LVTMA_TRANSMITTER_ENABLE)     -> 0x00001e1e  (good: 0x00003e3e)
+ *   0x7b00 (R500_LVTMA_CLOCK_ENABLE)        -> 0x00000000  (good: 0x00000011)
+ *   0x7b08 (R600_LVTMA_TRANSMITTER_ENABLE)  -> 0x00001e1e  (good: 0x00003e3e)
  *
- * This panel is wired for 4 data lanes per link (24-bit RGB).  With only
- * 3 lanes enabled the image is covered in a fixed grid plus moving temporal
- * dither noise.  Writing the two good values restores a clean picture.
+ * The bad value clears LNKD03EN (bit 5) and its link-1 counterpart (bit 13),
+ * i.e. one of the four data lanes on each link.  This panel is wired for
+ * 4 data lanes per link (24-bit RGB).  With only 3 lanes enabled the image
+ * is covered in a fixed grid plus moving temporal dither noise.  Writing the
+ * two good values restores a clean picture.
  *
  * Something in the resume/first-unblank path re-programs the registers
  * after the initial resume, so this module does not just fix once: it polls
