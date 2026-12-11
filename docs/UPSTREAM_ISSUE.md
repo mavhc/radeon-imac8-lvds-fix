@@ -133,7 +133,7 @@ The proper fix is in the radeon LVDS/AtomBIOS resume path:
 
 1. After `radeon_resume_kms()` (and after a GPU reset), re-establish the
    LVDS transmitter configuration used at cold boot — 4 data lanes per link,
-   and the matching `0x7b00` clock-enable value.
+   and the matching `0x7b00` clocking value.
 2. If that configuration cannot be derived reliably from the AtomBIOS
    tables after resume, a DMI-gated quirk for the iMac8,1 panel would be
    acceptable, similar in spirit to the existing iMac eDP quirks.
